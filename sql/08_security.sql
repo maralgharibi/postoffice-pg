@@ -26,6 +26,11 @@ GRANT SELECT ON audit.change_log TO postoffice_app;                       -- row
 
 GRANT EXECUTE ON ALL FUNCTIONS  IN SCHEMA util, api TO postoffice_app;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA api TO postoffice_app;
+-- Trigger functions run with the privileges of the user whose statement fired them, and a call
+-- made inside a trigger body is checked like any other call. The rental triggers call this helper,
+-- so the app needs it; the trigger functions themselves stay non-executable.
+GRANT USAGE ON SCHEMA rules TO postoffice_app;
+GRANT EXECUTE ON FUNCTION rules.sync_box_status(integer, integer) TO postoffice_app;
 
 /* --------------------------------------------------------------------- read-only report role */
 GRANT USAGE ON SCHEMA core, util, report TO postoffice_report;
