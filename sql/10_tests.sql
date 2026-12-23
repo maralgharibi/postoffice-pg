@@ -125,6 +125,8 @@ DECLARE
     v_contract integer; v_amount numeric; v_end date; v_key smallint; v_pay text; v_balance numeric;
     v_parcel text; v_postage numeric;
     v_new integer; v_s date; v_e date; v_a numeric;
+    -- PL/pgSQL CALL needs a variable for every INOUT parameter, even one with a default.
+    v_code text; v_inst smallint; v_rest numeric; v_refund numeric; v_cancelled integer; v_keys integer;
 BEGIN
     -- New individual customer, then a box rental with key and first payment in one call.
     CALL api.create_individual_customer(p_name => 'مشتری آزمون', p_national_id => '0099999991', p_phone => '09123334444',
@@ -143,7 +145,8 @@ BEGIN
     -- Renewal needs a settled balance; settle it, renew, and the box stays rented with the keys.
     PERFORM pg_temp.expect_error('BR534 renewal needs a settled balance', 'BR534', format('CALL api.renew_rental(%s)', v_contract));
     CALL api.register_payment(p_contract_no => v_contract, p_amount => v_balance, p_method => 'کارت', p_bank => 'ملت',
-                              p_transaction_no => 'TX-TEST-1');
+                              p_transaction_no => 'TX-TEST-1',
+                              r_tracking_code => v_code, r_installment_no => v_inst, r_remaining_balance => v_rest);
     CALL api.renew_rental(p_contract_no => v_contract, p_months => 6, r_new_contract_no => v_new, r_start_date => v_s,
                           r_end_date => v_e, r_contract_amount => v_a);
     PERFORM pg_temp.check('renew_rental: old contract ended, new one active, key still with the customer',
@@ -165,7 +168,8 @@ BEGIN
     PERFORM pg_temp.check('next actions of a delivered parcel: none', NOT EXISTS (SELECT 1 FROM api.get_parcel_next_actions(v_parcel)));
 
     -- Cancel with settlement returns the keys to the office and frees the box.
-    CALL api.cancel_rental_with_settlement(v_new);
+    CALL api.cancel_rental_with_settlement(p_contract_no => v_new, r_refund_amount => v_refund,
+                                           r_pending_payments_cancelled => v_cancelled, r_keys_at_office => v_keys);
     PERFORM pg_temp.check('cancel_rental_with_settlement: box free, keys at the office',
         (SELECT status FROM core.po_box WHERE office_id = v_office AND box_no = 4) = 'آزاد'
         AND NOT EXISTS (SELECT 1 FROM core.box_key WHERE office_id = v_office AND box_no = 4 AND status = 'نزد مشتری'));

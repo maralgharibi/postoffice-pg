@@ -4,7 +4,8 @@
 --
 -- Conventions
 --   * Parameters are p_…; a PROCEDURE returns its results in INOUT parameters r_… (DEFAULT NULL),
---     so a caller may leave them out:  CALL api.create_rental(p_customer_id => 1, …);
+--     so a top-level caller (psql, the web app) may leave them out:  CALL api.create_rental(p_customer_id => 1, …);
+--     Inside PL/pgSQL every INOUT parameter needs a variable (or pass all arguments positionally).
 --   * Writes that return a table are VOLATILE functions:  SELECT * FROM api.add_customer_phone(…);
 --   * A CALL or SELECT is atomic: when any statement inside fails, everything it did is undone.
 --     BEGIN … EXCEPTION blocks are savepoints (see api.daily_closing).
