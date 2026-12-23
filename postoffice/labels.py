@@ -4,7 +4,8 @@ Generated from the labels of the SQL Server version, then extended by hand. Para
 (p_…) and procedure results (r_…) use the same labels without their prefix.
 """
 
-LABELS = {'access_level': 'سطح دسترسی',
+LABELS = {'job_position': 'سمت',
+ 'access_level': 'سطح دسترسی',
  'action': 'عملیات',
  'action_name': 'عملیات',
  'action_title': 'اقدام',

@@ -266,7 +266,7 @@ END $$;
 
 -- Everyone an employee supervises, directly or indirectly (CYCLE clause guards against bad data).
 CREATE FUNCTION util.employee_subordinates(p_emp_id integer)
-RETURNS TABLE (emp_id integer, full_name text, position text, depth integer)
+RETURNS TABLE (emp_id integer, full_name text, job_position text, depth integer)
 LANGUAGE plpgsql STABLE AS $$
 #variable_conflict use_column
 BEGIN

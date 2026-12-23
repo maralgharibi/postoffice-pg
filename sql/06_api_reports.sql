@@ -93,7 +93,7 @@ $$;
 
 -- Supervision tree from the top, or from one employee (recursive CTE, depth-first order).
 CREATE FUNCTION api.employee_hierarchy(p_root_emp_id integer DEFAULT NULL)
-RETURNS TABLE (emp_id integer, employee text, position text, office_id integer, level integer, chain_path text)
+RETURNS TABLE (emp_id integer, employee text, job_position text, office_id integer, level integer, chain_path text)
 LANGUAGE sql STABLE AS $$
     WITH RECURSIVE tree AS (
         SELECT e.emp_id, (e.first_name || ' ' || e.last_name)::text AS full_name, e.position::text AS position,
@@ -524,7 +524,7 @@ $$;
 
 -- ROLLUP per office and position; the monthly cost adds the managers' bonus.
 CREATE FUNCTION api.salary_statistics(p_office_id integer DEFAULT NULL)
-RETURNS TABLE (office_name text, position text, headcount bigint, avg_salary numeric, min_salary numeric, max_salary numeric,
+RETURNS TABLE (office_name text, job_position text, headcount bigint, avg_salary numeric, min_salary numeric, max_salary numeric,
                std_dev numeric, monthly_cost numeric)
 LANGUAGE sql STABLE AS $$
     SELECT CASE WHEN grouping(o.office_name) = 1 THEN 'همه ادارات' ELSE o.office_name::text END,
@@ -541,7 +541,7 @@ $$;
 
 -- Direct and total (indirect) reports of every supervisor.
 CREATE FUNCTION api.supervisor_span_of_control()
-RETURNS TABLE (emp_id integer, supervisor_name text, position text, direct_reports bigint, total_reports bigint, levels integer)
+RETURNS TABLE (emp_id integer, supervisor_name text, job_position text, direct_reports bigint, total_reports bigint, levels integer)
 LANGUAGE sql STABLE AS $$
     SELECT s.emp_id, (s.first_name || ' ' || s.last_name)::text, s.position::text,
            (SELECT count(*) FROM core.employee e WHERE e.supervisor_id = s.emp_id),
