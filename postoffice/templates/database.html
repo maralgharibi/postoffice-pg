@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon with context %}
+{% block title %}پایگاه داده{% endblock %}
+{% block content %}
+<h1 class="ptitle">{{ icon('db') }}پایگاه داده</h1>
+<div class="cols">
+  <section class="card">
+    <h2>اتصال</h2>
+    <dl class="outputs">
+      <div><dt>پایگاه داده</dt><dd>{{ info[0] }}</dd></div>
+      <div><dt>کاربر برنامه</dt><dd>{{ info[1] }}</dd></div>
+      <div><dt>آخرین تغییر ثبت‌شده</dt><dd>{{ info[3]|fmt }}</dd></div>
+      <div><dt>جداول / گزارش‌ها / عملیات در رابط</dt><dd>{{ tables|fa }} / {{ views|fa }} / {{ routines|fa }}</dd></div>
+    </dl>
+    <p class="muted small" dir="ltr">{{ info[2] }}</p>
+    <form method="post" action="{{ url_for('main.refresh_metadata') }}">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <button class="btn">{{ icon('refresh') }}خواندن دوباره ساختار</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>فهرست اشیای پایگاه داده</h2>
+    <table class="grid compact">
+      <tbody>{% for t, n in inventory %}<tr><td>{{ t }}</td><td class="num">{{ n|fa }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

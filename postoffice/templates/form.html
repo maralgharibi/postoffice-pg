@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon, field with context %}
+{% block title %}{{ 'افزودن' if creating else 'ویرایش' }} — {{ table.title }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('main.data_table', name=table.name) }}">{{ table.title }}</a>
+<h1 class="ptitle">{{ icon('plus' if creating else 'edit') }}{{ 'افزودن به' if creating else 'ویرایش در' }} «{{ table.title }}»</h1>
+<form method="post" class="card formcard stamp">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+  {% for k, v in keys.items() %}<input type="hidden" name="{{ k }}" value="{{ v|input_value('') }}">{% endfor %}
+  <div class="fields">
+  {% for c in table.columns %}
+    {% if c.identity_always or c.generated %}
+      {% if not creating %}{{ field(c.name, c.input, values.get(c.name), readonly=true, hint='خودکار') }}{% endif %}
+    {% elif c.input != 'json' %}
+      {{ field(c.name, c.input, values.get(c.name), required=c.required, enum=c.enum, ref=c.ref, options=options,
+               maxlength=c.max_length, hint=('پیش‌فرض پایگاه داده اگر خالی بماند' if c.has_default and creating else '')) }}
+    {% endif %}
+  {% endfor %}
+  </div>
+  <div class="formfoot">
+    <button class="btn btn-red">{{ 'ثبت' if creating else 'ذخیره تغییرات' }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('main.data_table', name=table.name) }}">انصراف</a>
+  </div>
+</form>
+{% endblock %}

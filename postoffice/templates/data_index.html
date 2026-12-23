@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon with context %}
+{% block title %}داده‌ها{% endblock %}
+{% block content %}
+<h1 class="ptitle">{{ icon('table') }}داده‌ها</h1>
+<p class="lead">جداول پایه سامانه. افزودن، ویرایش و حذف مستقیم هم از همان قیدها و تریگرهای پایگاه داده عبور می‌کند.</p>
+{% for title, ic, tables in groups %}
+  <section class="tilegroup">
+    <h2>{{ icon(ic) }}{{ title }}</h2>
+    <div class="tiles">
+      {% for t in tables %}
+        <a class="tile stamp" href="{{ url_for('main.data_table', name=t.name) }}">
+          <b>{{ t.title }}</b><code>{{ t.schema }}.{{ t.name }}</code>
+          <span class="count">≈ {{ counts.get(t.name, 0)|fa }} ردیف</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

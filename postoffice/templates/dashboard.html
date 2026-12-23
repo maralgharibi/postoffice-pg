@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon, badge with context %}
+{% block title %}داشبورد{% endblock %}
+{% block content %}
+<section class="hero stamp">
+  <div>
+    <h1>میز کار اداره پست</h1>
+    <p>نمای کلی مرسولات، صندوق‌ها، قراردادها و شکایات — همه قواعد کسب‌وکار در خود پایگاه داده PostgreSQL اجرا می‌شوند.</p>
+  </div>
+  <form class="bigtrack" action="{{ url_for('main.track') }}" method="get">
+    <input name="code" placeholder="کد رهگیری مرسوله، مثلاً IRSAMPLE000002" autocomplete="off" aria-label="کد رهگیری">
+    <button class="btn btn-red">{{ icon('search') }}رهگیری</button>
+  </form>
+</section>
+
+<section class="kpis">
+  {% for key, title, ic in [('parcels','کل مرسولات','mail'), ('in_transit','در حال ارسال','truck'), ('delayed_parcels','دارای تأخیر','bolt'),
+                            ('active_rentals','قرارداد فعال','box'), ('free_boxes','صندوق آزاد','box'), ('revenue','درآمد (ریال)','card'),
+                            ('outstanding','مطالبات (ریال)','card'), ('open_complaints','شکایت باز','chat')] %}
+  <div class="kpi{{ ' kpi-alert' if key in ('delayed_parcels','open_complaints','outstanding') and kpi.get(key) }}">
+    {{ icon(ic) }}<b>{{ kpi.get(key)|fmt }}</b><span>{{ title }}</span>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="quick">
+  {% for title, ic, name in quick %}
+    <a class="chip" href="{{ url_for('main.op', name=name) }}">{{ icon(ic) }}{{ title }}</a>
+  {% endfor %}
+</section>
+
+<div class="cols">
+  <section class="card">
+    <h2>درآمد ماهانه</h2>
+    {% if revenue %}
+    <svg class="bars" viewBox="0 0 {{ revenue|length * 50 }} 180" role="img" aria-label="نمودار درآمد ماهانه">
+      {% for month, value in revenue %}
+        {% set h = ((value or 0) / max_rev * 140)|round(1) %}
+        <g>
+          <title>{{ month|fmt }}: {{ value|fmt }} ریال</title>
+          <rect x="{{ loop.index0 * 50 + 10 }}" y="{{ 150 - h }}" width="30" height="{{ h }}" rx="3" class="bar"/>
+          <text x="{{ loop.index0 * 50 + 25 }}" y="168" text-anchor="middle" class="axis">{{ (month|fmt)[2:7] }}</text>
+        </g>
+      {% endfor %}
+      <line x1="0" y1="150" x2="{{ revenue|length * 50 }}" y2="150" class="base"/>
+    </svg>
+    {% else %}<p class="empty">هنوز پرداختی ثبت نشده است.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>وضعیت مرسولات</h2>
+    <div class="donutbox">
+      <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="توزیع وضعیت مرسولات">
+        <circle cx="21" cy="21" r="15.9" class="ring"/>
+        {% set ns = namespace(offset=25) %}
+        {% for status, count in statuses %}
+          {% set pct = count / total_parcels * 100 %}
+          <circle cx="21" cy="21" r="15.9" class="seg s{{ loop.index0 % 5 }}" stroke-dasharray="{{ pct|round(2) }} {{ (100 - pct)|round(2) }}" stroke-dashoffset="{{ ns.offset|round(2) }}"><title>{{ status }}: {{ count }}</title></circle>
+          {% set ns.offset = ns.offset - pct %}
+        {% endfor %}
+        <text x="21" y="23" text-anchor="middle" class="donut-n">{{ total_parcels|fa }}</text>
+      </svg>
+      <ul class="legend">
+        {% for status, count in statuses %}<li><i class="dot s{{ loop.index0 % 5 }}"></i>{{ status }} <b>{{ count|fa }}</b></li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>اشغال صندوق‌های ادارات</h2>
+    {% for office, rented, total, pct in occupancy %}
+      <div class="meterrow">
+        <span>{{ office }}</span>
+        <meter min="0" max="100" low="50" high="80" optimum="60" value="{{ pct or 0 }}"></meter>
+        <b>{{ rented|fa }} از {{ total|fa }}</b>
+      </div>
+    {% endfor %}
+  </section>
+  <section class="card">
+    <h2>آخرین رویدادهای رهگیری</h2>
+    <ul class="feed">
+      {% for e in events %}
+        <li><a class="code" href="{{ url_for('main.track', code=e.parcel_id) }}">{{ e.parcel_id }}</a>
+            <span>{{ e.status }}</span><small>{{ e.event_at|fmt }}{% if e.location %} · {{ e.location }}{% endif %}</small></li>
+      {% else %}<li class="empty">رویدادی نیست.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>شکایات باز</h2>
+    <ul class="feed">
+      {% for c in complaints %}
+        <li><b>#{{ c.complaint_id|fa }}</b> <span>{{ c.subject }}</span> {{ badge(c.priority) }}<small>{{ c.customer_name }} · {{ c.age_days|fa }} روز</small></li>
+      {% else %}<li class="empty">شکایت بازی نیست.</li>{% endfor %}
+    </ul>
+    <a class="more" href="{{ url_for('main.op', name='open_complaints', run=1) }}">همه شکایات باز ←</a>
+  </section>
+  <section class="card">
+    <h2>قراردادهای نزدیک سررسید</h2>
+    <ul class="feed">
+      {% for r in expiring %}
+        <li><b>قرارداد {{ r.contract_no|fa }}</b> <span>{{ r.customer_name }}</span><small>{{ r.office_name }} · {{ r.days_left|fa }} روز مانده</small></li>
+      {% else %}<li class="empty">قراردادی در ۳۰ روز آینده تمام نمی‌شود.</li>{% endfor %}
+    </ul>
+    <a class="more" href="{{ url_for('main.op', name='rental_renewal_candidates', run=1) }}">قراردادهای قابل تمدید ←</a>
+  </section>
+</div>
+{% endblock %}

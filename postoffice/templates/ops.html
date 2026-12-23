@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon with context %}
+{% block title %}عملیات{% endblock %}
+{% block content %}
+<h1 class="ptitle">{{ icon('bolt') }}عملیات</h1>
+<p class="lead">رویه‌ها و توابع شِمای <code>api</code>. هر عملیات یک تراکنش است: یا کامل انجام می‌شود یا هیچ تغییری نمی‌دهد.</p>
+<div class="opfilter">
+  <input id="opsearch" placeholder="جستجوی عملیات…" aria-label="جستجوی عملیات" autocomplete="off">
+  <div class="chips" id="opchips">
+    <button type="button" class="chip{{ ' on' if not active }}" data-group="">همه</button>
+    {% for g in groups %}<button type="button" class="chip{{ ' on' if active == g }}" data-group="{{ g }}">{{ g }}</button>{% endfor %}
+  </div>
+</div>
+{% for g, routines in groups.items() %}
+  <section class="opgroup" data-group="{{ g }}">
+    <h2>{{ g }}</h2>
+    <div class="tiles wide">
+      {% for r in routines %}
+        <a class="tile op{{ ' write' if r.is_write }}" href="{{ url_for('main.op', name=r.name) }}" data-text="{{ r.title }} {{ r.description }} {{ r.name }}">
+          <b>{{ r.title }}</b><span>{{ r.description }}</span>
+          <code>{{ 'CALL' if r.kind == 'p' else 'SELECT' }} api.{{ r.name }}</code>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

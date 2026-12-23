@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon with context %}
+{% block title %}گزارش‌ها{% endblock %}
+{% block content %}
+<h1 class="ptitle">{{ icon('chart') }}گزارش‌ها</h1>
+<p class="lead">نماهای شِمای <code>report</code>؛ عنوان و توضیح هر گزارش از COMMENT خود نما در پایگاه داده خوانده می‌شود.</p>
+{% for group, views in groups.items() %}
+  <section class="tilegroup">
+    <h2>{{ group }}</h2>
+    <div class="tiles wide">
+      {% for v in views %}
+        <a class="tile" href="{{ url_for('main.report', name=v.name) }}">
+          <b>{{ v.title }}</b><span>{{ v.description }}</span><code>report.{{ v.name }}</code>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

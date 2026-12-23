@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card errorcard stamp">
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  {% if detail %}<details><summary>جزئیات فنی</summary><code dir="ltr">{{ detail }}</code></details>{% endif %}
+  <a class="btn" href="{{ url_for('main.home') }}">بازگشت به داشبورد</a>
+</section>
+{% endblock %}

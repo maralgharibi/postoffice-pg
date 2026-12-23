@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon, badge with context %}
+{% block title %}رهگیری مرسوله{% endblock %}
+{% block content %}
+<h1 class="ptitle">{{ icon('search') }}رهگیری مرسوله</h1>
+<form class="bigtrack" method="get">
+  <input name="code" value="{{ code }}" placeholder="کد رهگیری" autocomplete="off" aria-label="کد رهگیری" dir="ltr">
+  <button class="btn btn-red">{{ icon('search') }}رهگیری</button>
+</form>
+{% if not parcel %}
+  <div class="recent">نمونه‌ها:
+    {% for r in recent %}<a class="chip" href="{{ url_for('main.track', code=r.parcel_id) }}"><span class="code">{{ r.parcel_id }}</span> {{ badge(r.status) }}</a>{% endfor %}
+  </div>
+{% endif %}
+
+{% if parcel %}
+<section class="card parcelcard stamp">
+  <header>
+    <div><span class="code big">{{ parcel.parcel_id }}</span> {{ badge(parcel.status) }} <span class="muted">{{ parcel.parcel_kind }} · {{ parcel.service_type }} · {{ parcel.priority }}</span></div>
+    <div class="muted">هزینه پستی: <b>{{ parcel.postage|fmt }}</b> ریال · مهلت: {{ parcel.sla_days|fa }} روز</div>
+  </header>
+
+  {% set returned = parcel.status == 'برگشتی' %}
+  {% set steps = workflow[:2] + (['برگشتی'] if returned else workflow[2:]) %}
+  {% set current = steps.index(parcel.status) if parcel.status in steps else 0 %}
+  <ol class="stepper{{ ' returned' if returned }}">
+    {% for s in steps %}<li class="{{ 'done' if loop.index0 < current else ('now' if loop.index0 == current else '') }}"><i></i>{{ s }}</li>{% endfor %}
+  </ol>
+
+  <div class="route">
+    <div><small>فرستنده</small><b>{{ parcel.sender_name }}</b><span>{{ parcel.sender_city or '—' }}</span></div>
+    <div class="arrow">←</div>
+    <div><small>گیرنده</small><b>{{ parcel.receiver_name }}</b><span>{{ parcel.receiver_city or '—' }}</span></div>
+  </div>
+  {% if parcel.delivery_time %}
+    <p class="muted">تحویل در {{ parcel.delivery_time|fmt }} به {{ parcel.received_by }} توسط {{ parcel.mailman_name }} ({{ parcel.delivery_office }}، صندوق {{ parcel.box_no|fa }}) — {{ parcel.delivery_hours|fmt }} ساعت پس از ثبت.</p>
+  {% endif %}
+
+  {% if actions %}
+  <div class="nextactions">
+    {% for a in actions %}
+      <a class="btn{{ ' btn-red' if loop.first }}" href="{{ url_for('main.op', name=a.routine_name, p_parcel_id=parcel.parcel_id) }}">{{ a.action_title }}</a>
+    {% endfor %}
+    <a class="btn btn-ghost" href="{{ url_for('main.op', name='add_tracking_event', p_parcel_id=parcel.parcel_id) }}">ثبت رویداد</a>
+    <a class="btn btn-ghost" href="{{ url_for('main.op', name='parcel_cost_breakdown', p_parcel_id=parcel.parcel_id, run=1) }}">ریز هزینه</a>
+  </div>
+  {% endif %}
+</section>
+
+<div class="cols">
+  <section class="card">
+    <h2>خط زمانی</h2>
+    <ol class="timeline">
+      {% for e in events %}
+        <li class="{{ 'first' if loop.first }}">
+          <time>{{ e.event_at|fmt }}</time>
+          <b>{{ e.status }}</b>
+          {% if e.location %}<span>{{ e.location }}</span>{% endif %}
+          {% if e.description %}<small>{{ e.description }}</small>{% endif %}
+          {% if e.minutes_since_previous %}<em>{{ (e.minutes_since_previous / 60)|round(1)|fmt }} ساعت پس از رویداد قبل</em>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+  <section class="card">
+    <h2>شکایات این مرسوله</h2>
+    <ul class="feed">
+      {% for c in complaints %}<li><b>#{{ c.complaint_id|fa }}</b> <span>{{ c.subject }}</span> {{ badge(c.follow_up_status) }}<small>{{ c.register_date|fmt }}</small></li>
+      {% else %}<li class="empty">شکایتی ثبت نشده است.</li>{% endfor %}
+    </ul>
+    <a class="more" href="{{ url_for('main.op', name='register_complaint', p_parcel_id=parcel.parcel_id) }}">ثبت شکایت ←</a>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

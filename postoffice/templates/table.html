@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon, cell, pager with context %}
+{% block title %}{{ table.title }}{% endblock %}
+{% block content %}
+<div class="phead">
+  <div>
+    <a class="crumb" href="{{ url_for('main.reports_index' if report else 'main.data_index') }}">{{ 'گزارش‌ها' if report else 'داده‌ها' }}</a>
+    <h1 class="ptitle">{{ table.title }}</h1>
+    {% if table.description %}<p class="lead">{{ table.description }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    {% if editable %}<a class="btn btn-red" href="{{ url_for('main.data_new', name=table.name) }}">{{ icon('plus') }}افزودن</a>{% endif %}
+    {% if report %}<a class="btn" href="{{ url_for('main.report', name=table.name, format='csv') }}">{{ icon('down') }}CSV</a>{% endif %}
+  </div>
+</div>
+
+<form class="searchbar" method="get">
+  <input name="q" value="{{ q }}" placeholder="جستجو در همه ستون‌ها…" aria-label="جستجو">
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ 'desc' if desc else 'asc' }}">{% endif %}
+  <button class="btn">{{ icon('search') }}جستجو</button>
+  {% if q %}<a class="btn btn-ghost" href="{{ request.path }}">پاک کردن</a>{% endif %}
+</form>
+
+<div class="tablewrap">
+<table class="grid">
+  <thead><tr>
+    {% for c in result.columns %}
+      {% set nd = 'asc' if sort == c and desc else ('desc' if sort == c else 'asc') %}
+      <th><a href="{{ url_for(request.endpoint, **dict(request.view_args, q=q, sort=c, dir=nd)) }}">{{ label(c) }}{% if sort == c %} {{ '▼' if desc else '▲' }}{% endif %}</a></th>
+    {% endfor %}
+    {% if editable %}<th class="ops"></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for row in result.dicts() %}
+    <tr>
+      {% for c in result.columns %}<td>{{ cell(c, row[c]) }}</td>{% endfor %}
+      {% if editable %}
+      <td class="ops">
+        <a class="iconbtn" title="ویرایش" href="{{ url_for('main.data_edit', name=table.name, **row_key(table, row)) }}">{{ icon('edit') }}</a>
+        <form method="post" action="{{ url_for('main.data_delete', name=table.name) }}" data-confirm="این رکورد حذف شود؟">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          {% for k, v in row_key(table, row).items() %}<input type="hidden" name="{{ k }}" value="{{ v|input_value('') }}">{% endfor %}
+          <button class="iconbtn danger" title="حذف">{{ icon('trash') }}</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ result.columns|length + 1 }}" class="empty">ردیفی پیدا نشد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ pager(page, pages, total) }}
+{% endblock %}

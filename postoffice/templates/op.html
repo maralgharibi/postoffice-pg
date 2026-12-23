@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import icon, field, result_table with context %}
+{% block title %}{{ routine.title }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('main.ops_index', group=routine.group) }}">عملیات · {{ routine.group }}</a>
+<h1 class="ptitle">{{ icon('bolt') }}{{ routine.title }}</h1>
+{% if routine.description %}<p class="lead">{{ routine.description }}</p>{% endif %}
+<p class="sig"><code>{{ 'CALL' if routine.kind == 'p' else 'SELECT * FROM' }} api.{{ routine.name }}(…)</code>
+  {% if routine.returns_cursors %}<span class="badge b-info">چند خروجی (refcursor)</span>{% endif %}
+  {% if routine.is_write %}<span class="badge b-warn">تغییر داده</span>{% else %}<span class="badge b-ok">فقط خواندنی</span>{% endif %}</p>
+
+<form method="post" class="card formcard stamp"{% if routine.kind == 'p' and routine.name.startswith(('delete', 'cancel', 'purge', 'remove')) %} data-confirm="این عملیات انجام شود؟"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% if routine.inputs %}
+  <div class="fields">
+    {% for p in routine.inputs %}
+      {{ field(p.name, p.input, values.get(p.name), required=p.required, enum=p.enum, ref=p.ref, options=options,
+               choices=choices.get(p.name), hint=('پیش‌فرض: ' ~ p.default) if p.default and p.default != 'NULL::' ~ p.base and not p.default.startswith('NULL') else '') }}
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">این عملیات ورودی ندارد.</p>{% endif %}
+  <div class="formfoot"><button class="btn btn-red">{{ icon('play') }}اجرا</button></div>
+</form>
+
+{% if ran %}
+  <section class="results">
+    <h2>نتیجه</h2>
+    {% for r in results %}
+      {% if r.title %}<h3 class="rtitle">{{ r.title }}</h3>{% endif %}
+      {% if routine.kind == 'p' and r.rows|length == 1 %}
+        <dl class="outputs">{% for c, v in r.first().items() %}<div><dt>{{ label(c) }}</dt><dd>{{ v|fmt }}</dd></div>{% endfor %}</dl>
+      {% else %}
+        {{ result_table(r) }}
+        <p class="muted">{{ r.rows|length|fa }} ردیف</p>
+      {% endif %}
+    {% else %}<p class="muted">عملیات انجام شد و خروجی جدولی ندارد.</p>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}

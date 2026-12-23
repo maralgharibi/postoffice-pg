@@ -1,0 +1,33 @@
+# systemd unit for the web interface. Install (as root):
+#   cp deploy/postoffice.service /etc/systemd/system/postoffice.service
+#   systemctl daemon-reload && systemctl enable --now postoffice
+# It listens on 127.0.0.1:5050 only; open it through an SSH tunnel:
+#   ssh -L 5050:127.0.0.1:5050 root@SERVER   then browse http://127.0.0.1:5050
+# Adjust the paths if the project is not in /root/pro_database/postoffice_pg.
+[Unit]
+Description=PostOffice PostgreSQL web interface (Flask + gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/pro_database/postoffice_pg
+ExecStart=/root/pro_database/postoffice_pg/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5050 --access-logfile - wsgi:app
+Restart=on-failure
+RestartSec=3
+# Hardening: read-only system and home, no new privileges, no capabilities.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target
