@@ -14,3 +14,7 @@ venv/
 .idea/
 .DS_Store
 *.swp
+
+# documentation build output
+docs/build/out/
+docs/build/inventory.json

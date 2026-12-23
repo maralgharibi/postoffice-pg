@@ -96,6 +96,17 @@ ssh -L 5050:127.0.0.1:5050 root@SERVER
 فرم‌ها کاملاً از کاتالوگ PostgreSQL ساخته می‌شوند (نوع ستون، کلید خارجی، ENUM، پیش‌فرض‌ها).
 Content-Security-Policy سخت‌گیرانه (بدون اسکریپت یا استایل درون‌خطی) و توکن CSRF در همه فرم‌ها.
 
+## مستندات
+
+- **گزارش کامل پروژه:** `docs/PostOfficeDB_PostgreSQL_Report.pdf` (و نسخه Word آن `.docx`)
+- **مستندات Markdown:**
+  - `docs/architecture.md`: معماری، جدول‌ها و نمودار ER
+  - `docs/database_objects.md`: همه نوع‌ها، توابع، تریگرها، نمایه‌ها، نماها، رویه‌ها و کدهای قواعد
+  - `docs/transactions.md`: تراکنش‌ها و ACID
+  - `docs/compliance.md`: انطباق با معیارهای درس
+  - `docs/demo_scenario.md`: سناریوی نمایش
+- **ساخت دوباره:** همه از روی اسکریپت‌های `sql/` ساخته می‌شوند: `bash docs/build/build.sh`. این کار به python-docx، Pillow و LibreOffice نیاز دارد و به پایگاه داده کاری ندارد.
+
 ## امنیت
 - فایل `.env` (رمزها) در git نیست؛ نمونه آن `.env.example` است.
 - برنامه با کاربر کم‌امتیاز `postoffice_app` وصل می‌شود؛ رمزها روی خط فرمان دیده نمی‌شوند.
