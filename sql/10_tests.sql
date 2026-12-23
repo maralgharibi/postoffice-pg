@@ -180,10 +180,11 @@ SELECT pg_temp.check('bulk_dispatch_parcels: one sent, one rejected, one unknown
     = 'رد ش,ارسا,یافت');
 SELECT pg_temp.check('daily_closing: every step succeeded', (SELECT bool_and(result = 'موفق') AND count(*) = 4 FROM api.daily_closing()));
 SELECT pg_temp.check('overdue contract was expired by daily_closing', NOT EXISTS (SELECT 1 FROM report.overdue_rentals));
+-- A WITH … INSERT may only stand at the top level, so insert first and check afterwards.
+INSERT INTO report.individual_customer_entry (name, national_id, gender) VALUES ('ورود از نما', '0099999992', 'زن');
 SELECT pg_temp.check('entry view: INSERT through the INSTEAD OF trigger',
-    (WITH ins AS (INSERT INTO report.individual_customer_entry (name, national_id, gender) VALUES ('ورود از نما', '0099999992', 'زن')
-                  RETURNING customer_id)
-     SELECT count(*) FROM ins) = 1);
+    EXISTS (SELECT 1 FROM core.customer c JOIN core.individual_customer i USING (customer_id)
+            WHERE i.national_id = '0099999992' AND c.name = 'ورود از نما'));
 SELECT pg_temp.check('full-text search in complaints', EXISTS (SELECT 1 FROM api.search_complaints('تأخیر')));
 SELECT pg_temp.check('search_customers pages and counts', (SELECT max(total_rows) FROM api.search_customers(p_page_size => 2)) >= 6);
 
