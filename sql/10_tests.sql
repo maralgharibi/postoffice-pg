@@ -33,6 +33,8 @@ BEGIN
     INSERT INTO test_log (label) VALUES (p_label);
 END $$;
 
+-- Each check prints an empty row; hide them. Failures still reach stderr and stop the script.
+\o /dev/null
 /* ===================================================================== 1. Sample data and triggers */
 SELECT pg_temp.check('sample: 6 parcels, 6 customers, 11 boxes',
     (SELECT count(*) FROM core.parcel) = 6 AND (SELECT count(*) FROM core.customer) = 6 AND (SELECT count(*) FROM core.po_box) = 11);
@@ -55,8 +57,9 @@ SELECT set_config('postoffice.event_at', '', true) AS back_date \gset
 SELECT pg_temp.expect_error('domain: postal code must be 10 digits', '23514',
     $$INSERT INTO core.postal_address (postal_code, city, street) VALUES ('12345', 'تهران', 'آزمایش')$$);
 SELECT pg_temp.expect_error('domain: tracking code pattern', '23514',
-    $$CALL api.register_parcel(p_sender_id => (SELECT min(customer_id) FROM core.customer), p_parcel_kind => 'نامه',
-                               p_receiver_name => 'آزمون', p_weight => 0.1, p_parcel_id => 'bad-code!')$$);
+    format($$CALL api.register_parcel(p_sender_id => %L, p_parcel_kind => 'نامه',
+                               p_receiver_name => 'آزمون', p_weight => 0.1, p_parcel_id => 'bad-code!')$$,
+           (SELECT min(customer_id) FROM core.customer)));
 SELECT pg_temp.expect_error('subtype FK: an individual customer cannot get an organization row', '23503',
     $$INSERT INTO core.organization_customer (customer_id, reg_no, company_name, national_company_id, economic_code)
       SELECT customer_id, 'X1', 'آزمون', '19999999999', '499999999999' FROM core.customer WHERE name = 'نیما شریفی'$$);
@@ -75,8 +78,9 @@ SELECT pg_temp.expect_error('check: delivery data all or nothing', '23514',
 
 /* ===================================================================== 3. Business rules (triggers and api) */
 SELECT pg_temp.expect_error('BR122 a letter weighs at most 2 kg', 'BR122',
-    $$CALL api.register_parcel(p_sender_id => (SELECT min(customer_id) FROM core.customer), p_parcel_kind => 'نامه',
-                               p_receiver_name => 'آزمون', p_weight => 3)$$);
+    format($$CALL api.register_parcel(p_sender_id => %L, p_parcel_kind => 'نامه',
+                               p_receiver_name => 'آزمون', p_weight => 3)$$,
+           (SELECT min(customer_id) FROM core.customer)));
 SELECT pg_temp.expect_error('BR014 a delivered parcel cannot be dispatched', 'BR014',
     $$CALL api.dispatch_parcel('IRSAMPLE000001')$$);
 SELECT pg_temp.expect_error('BR402 status cannot go back', 'BR402',
@@ -86,13 +90,13 @@ SELECT pg_temp.expect_error('BR412 tracking events are append-only', 'BR412',
 SELECT pg_temp.expect_error('BR410 only a registered parcel can be deleted', 'BR410',
     $$CALL api.delete_parcel('IRSAMPLE000002')$$);
 SELECT pg_temp.expect_error('BR162 payment larger than the balance', 'BR162',
-    $$CALL api.register_payment(p_contract_no => (SELECT contract_no FROM core.rental WHERE contract_status = 'فعال' ORDER BY contract_no LIMIT 1),
-                                p_amount => 999000000, p_method => 'نقدی')$$);
+    format($$CALL api.register_payment(p_contract_no => %L, p_amount => 999000000, p_method => 'نقدی')$$,
+           (SELECT contract_no FROM core.rental WHERE contract_status = 'فعال' ORDER BY contract_no LIMIT 1)));
 SELECT pg_temp.expect_error('BR109 successful payments cannot exceed the contract (constraint trigger)', 'BR109',
     $$INSERT INTO core.payment (tracking_code, amount, method, contract_no)
       SELECT 'TEST-OVERPAY', contract_amount, 'نقدی', contract_no FROM core.rental WHERE contract_status = 'فعال' ORDER BY contract_no LIMIT 1$$);
 SELECT pg_temp.expect_error('BR511 a customer with history cannot be deleted', 'BR511',
-    $$CALL api.delete_customer((SELECT customer_id FROM core.customer WHERE name = 'نیما شریفی'))$$);
+    format($$CALL api.delete_customer(%L)$$, (SELECT customer_id FROM core.customer WHERE name = 'نیما شریفی')));
 SELECT pg_temp.expect_error('BR114 no supervision cycle', 'BR114',
     $$UPDATE core.employee SET supervisor_id = (SELECT emp_id FROM core.employee WHERE national_id = '0023456782'),
                                supervision_start_date = current_date
@@ -100,15 +104,15 @@ SELECT pg_temp.expect_error('BR114 no supervision cycle', 'BR114',
 SELECT pg_temp.expect_error('BR450 a closed complaint is final', 'BR450',
     $$UPDATE core.complaint SET priority = 'فوری' WHERE follow_up_status = 'بسته'$$);
 SELECT pg_temp.expect_error('BR151 a broken box cannot be rented', 'BR151',
-    $$CALL api.create_rental(p_customer_id => (SELECT min(customer_id) FROM core.customer),
-                             p_office_id => (SELECT office_id FROM core.po_box WHERE status = 'خراب' LIMIT 1),
-                             p_box_no => (SELECT box_no FROM core.po_box WHERE status = 'خراب' LIMIT 1),
-                             p_start_date => current_date, p_end_date => current_date + 365,
-                             p_clerk_id => (SELECT min(emp_id) FROM core.clerk))$$);
+    (SELECT format($$CALL api.create_rental(p_customer_id => %L, p_office_id => %L, p_box_no => %L,
+                             p_start_date => current_date, p_end_date => current_date + 365, p_clerk_id => %L)$$,
+                   (SELECT min(customer_id) FROM core.customer), b.office_id, b.box_no, (SELECT min(emp_id) FROM core.clerk))
+     FROM core.po_box b WHERE b.status = 'خراب' LIMIT 1));
 SELECT pg_temp.expect_error('BR430 mileage never decreases', 'BR430',
     $$CALL api.update_mileage('13-ج-678-33', 10)$$);
 SELECT pg_temp.expect_error('BR431 only an active vehicle can be assigned', 'BR431',
-    $$CALL api.assign_vehicle(p_emp_id => (SELECT m.emp_id FROM core.mailman m WHERE m.plate_no IS NULL LIMIT 1), p_plate_no => '63-د-912-44')$$);
+    format($$CALL api.assign_vehicle(p_emp_id => %L, p_plate_no => '63-د-912-44')$$,
+           (SELECT m.emp_id FROM core.mailman m WHERE m.plate_no IS NULL LIMIT 1)));
 SELECT pg_temp.expect_error('BR571 parameter validation', 'BR571', $$SELECT * FROM api.average_delivery_time('weekday')$$);
 
 /* ===================================================================== 4. Transactions through the api */
@@ -237,5 +241,6 @@ BEGIN
         (SELECT is_valid FROM api.validate_parcel_transition('IRSAMPLE000002', 'تحویل‌شده')));
 END $$;
 
+\o
 SELECT format('%s tests passed.', count(*)) AS result FROM test_log;
 ROLLBACK;
